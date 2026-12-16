@@ -2,7 +2,7 @@
 % Please edit documentation in R/fitSSM.R
 \name{fitSSM}
 \alias{fitSSM}
-\title{Maximum Likelihood Estimation of a State Space Model}
+\title{Maximum Likelihood Estimation of a State Space Model of Class fitSSM}
 \usage{
 fitSSM(model, inits, updatefn, checkfn, update_args = NULL, ...)
 }
@@ -28,14 +28,14 @@ and \code{FALSE} otherwise. See details.}
  and \code{method = "BFGS"}.}
 }
 \value{
-A list with elements
+Object of class \code{fitSSM}, which is a list with elements
 \item{optim.out}{Output from function \code{optim}. }
 \item{model}{Model with estimated parameters. }
 }
 \description{
 Function \code{fitSSM} finds the maximum likelihood estimates for unknown
 parameters of an arbitary state space model, given the user-defined model
-updating function.
+updating function, exporting an object of class \code{fitSSM}.
 }
 \details{
 Note that \code{fitSSM} actually minimizes \code{-logLik(model)}, so for
@@ -111,7 +111,7 @@ checkfn <- function(model){
 }
 
 
-model <- SSModel(Nile ~ SSMtrend(1, Q = list(matrix(NA))), H = matrix(NA))
+NileModel <- SSModel(Nile ~ SSMtrend(1, Q=list(matrix(NA))), H=matrix(NA))
 
 #function for updating the model
 update_model <- function(pars, model) {
@@ -121,11 +121,9 @@ update_model <- function(pars, model) {
 }
 
 #check that variances are non-negative
-check_model <- function(model) {
-  (model["H"] > 0 && model["Q"] > 0)
-}
+check_model <- function(model) {(model["H"] > 0 && model["Q"] > 0)}
 
-fit <- fitSSM(inits = rep(var(Nile)/5, 2), model = model,
+NileFit <- fitSSM(inits = rep(var(Nile)/5, 2), model = NileModel,
                  updatefn = update_model, checkfn = check_model)
 
 # More complex model
@@ -187,6 +185,28 @@ fit  <- fitSSM(model = model,
   updatefn = update_function, method = "BFGS")
 
 ts.plot(cbind(beta1, KFS(fit$model)$alphahat[, "x1"]), col = 1:2)
+
+# Using update_args 
+update_model2 <- function(pars, model, logHQ=TRUE) {
+  if(logHQ){ 
+     model["H"] <- exp(pars[1])
+     model["Q"] <- exp(pars[2]) 
+   } else {
+     model["H"] <- pars[1]
+     model["Q"] <- pars[2]
+   }
+ model
+ }
+ NileFit2f <- fitSSM(inits = rep(var(Nile)/5, 2), model = NileModel,
+   updatefn = update_model2, update_args=list(logHQ=FALSE))
+ # Same as NileFit above. 
+ all.equal(NileFit2f, NileFit)
+# Now estimate the logarithms of H and Q
+NileFit2t <- fitSSM(inits = rep(log(var(Nile)/5), 2), 
+  model = NileModel, updatefn = update_model2, update_args=list(logHQ=TRUE))
+# NileFit2 and NileFit2t are different but quite similar. 
+relerr <- function(x, y){2*abs((x-y))/(abs(x)+abs(y))}
+relerr(NileFit2f$optim.out$value, NileFit2t$optim.out$value)
 
 }
 \seealso{
